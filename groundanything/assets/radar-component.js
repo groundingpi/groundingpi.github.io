@@ -265,6 +265,13 @@
 
   const mountAll = (scope = document) => [...scope.querySelectorAll('.paper-radar[data-project]')].map(mount).filter(Boolean);
   window.PaperRadar = { mount, mountAll };
+  document.addEventListener('paper-chart-ready', event => {
+    const root = event.target.closest('.paper-radar');
+    if (!root) return;
+    const radar = mount(root);
+    const selected = document.querySelector('.appendix-explorer [name="capability"]')?.value;
+    if (radar && selected) radar.setCategory(selected, false);
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountAll(), { once: true });
   else mountAll();
 })();

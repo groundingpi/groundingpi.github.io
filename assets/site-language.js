@@ -13,7 +13,7 @@
   document.querySelectorAll('p,h1,h2,h3,h4,figcaption').forEach(element=>{
     if(htmlMap.has(element.innerHTML)) blocks.set(element,{en:element.innerHTML,zh:htmlMap.get(element.innerHTML)});
   });
-  let language='en', queued=false;
+  let language='en';
   try { if(localStorage.getItem('grounding-language')==='zh') language='zh'; } catch {}
   function translate(value) {
     const normalized=normalize(value);
@@ -25,44 +25,66 @@
     if(parts.length>1) return parts.map(part=>textMap.get(part)||part).join('');
     return value;
   }
-  function excluded(element) { return !element || element.closest('script,style,pre,code,svg,math,[data-no-translate]'); }
-  function apply() {
-    queued=false;observer.disconnect();
-    blocks.forEach((copy,element)=>{
-      if(element.innerHTML!==copy[language]) element.innerHTML=copy[language];
-    });
-    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    let node;
-    while((node=walker.nextNode())) {
-      if(excluded(node.parentElement)||[...blocks.keys()].some(block=>block.contains(node))) continue;
-      const previous=originals.get(node);
-      const source=previous && node.nodeValue===previous.rendered ? previous.en : node.nodeValue;
-      const rendered=language==='zh'?translate(source):source;
-      originals.set(node,{en:source,rendered});
-      if(node.nodeValue!==rendered) node.nodeValue=rendered;
+  const skip='script,style,pre,code,svg,math,[data-no-translate]';
+  function translateText(node) {
+    const previous=originals.get(node);
+    const source=previous && node.nodeValue===previous.rendered ? previous.en : node.nodeValue;
+    const rendered=language==='zh' ? translate(source) : source;
+    if (node.nodeValue!==rendered) node.nodeValue=rendered;
+    if (source!==rendered) originals.set(node,{en:source,rendered});
+    else originals.delete(node);
+  }
+  function translateAttributes(element) {
+    const saved=attributes.get(element)||{};
+    for (const name of ['placeholder','title','aria-label']) {
+      if (!element.hasAttribute(name)) continue;
+      const current=element.getAttribute(name), old=saved[name];
+      const source=old && old.rendered===current ? old.en : current;
+      const rendered=language==='zh' ? translate(source) : source;
+      if(current!==rendered) element.setAttribute(name,rendered);
+      saved[name]={en:source,rendered};
     }
-    document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(element=>{
-      if(excluded(element)) return;
-      const saved=attributes.get(element)||{};
-      ['placeholder','title','aria-label'].forEach(name=>{
-        if(!element.hasAttribute(name))return;
-        const current=element.getAttribute(name), old=saved[name];
-        const source=old && old.rendered===current?old.en:current;
-        const rendered=language==='zh'?translate(source):source;
-        saved[name]={en:source,rendered};
-        if(current!==rendered) element.setAttribute(name,rendered);
-      });
-      attributes.set(element,saved);
-    });
+    attributes.set(element,saved);
+  }
+  function visit(node) {
+    if (node.nodeType===Node.TEXT_NODE) {
+      translateText(node);
+      return;
+    }
+    if (node.nodeType!==Node.ELEMENT_NODE || node.matches(skip)) return;
+    if (node.matches('[placeholder],[title],[aria-label]')) translateAttributes(node);
+    const block=blocks.get(node);
+    if (block) {
+      if (node.innerHTML!==block[language]) node.innerHTML=block[language];
+      return;
+    }
+    for (const child of node.childNodes) visit(child);
+  }
+  const options={childList:true,subtree:true,characterData:true};
+  const observer=new MutationObserver(records=>{
+    if(language!=='zh') return;
+    // Translate only changed content (e.g. a leaderboard row or tooltip). Exclude the
+    // SVG subtree before traversal so a pointer movement never re-walks chart paths.
+    observer.disconnect();
+    const roots=new Set();
+    for(const record of records) {
+      const element=record.target.nodeType===Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      if (!element?.isConnected || element.closest(skip)) continue;
+      const block=element.closest('p,h1,h2,h3,h4,figcaption');
+      if (blocks.has(block)) { roots.add(block); continue; }
+      if (record.type==='characterData') roots.add(record.target);
+      else for(const added of record.addedNodes) roots.add(added);
+    }
+    for (const node of roots) if (node.isConnected) visit(node);
+    observer.observe(document.body, options);
+  });
+  function apply() {
+    observer.disconnect();
+    visit(document.body);
     document.documentElement.lang=language==='zh'?'zh-CN':'en';
     document.querySelectorAll('[data-set-language]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.setLanguage===language)));
-    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+    if(language==='zh') observer.observe(document.body,options);
   }
-  const observer=new MutationObserver(records=>{
-    if(!queued && records.some(record=>!excluded(record.target.nodeType===1?record.target:record.target.parentElement))) {
-      queued=true;queueMicrotask(apply);
-    }
-  });
   document.querySelectorAll('[data-set-language]').forEach(button=>button.addEventListener('click',()=>{
     language=button.dataset.setLanguage;
     try { localStorage.setItem('grounding-language',language); } catch {}

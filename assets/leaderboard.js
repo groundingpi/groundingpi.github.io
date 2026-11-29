@@ -73,7 +73,7 @@
       category.value=pendingCategory;
       root.querySelectorAll('select,input').forEach(el=>el.disabled=false);
       fillBenchmarks();
-      category.addEventListener('change',()=>{fillBenchmarks();window.PaperRadar?.mount(document.querySelector('.paper-radar')).setCategory(category.value||null,false);});benchmark.addEventListener('change',fillMetrics);
+      category.addEventListener('change',()=>{fillBenchmarks();window.PaperRadar?.mount(document.querySelector('.paper-radar'))?.setCategory(category.value||null,false);});benchmark.addEventListener('change',fillMetrics);
       metric.addEventListener('change',render);scope.addEventListener('change',render);search.addEventListener('input',render);
     } catch { status.textContent='Results could not load. Please retry or open the details link.';requested=false; }
   }
@@ -83,5 +83,5 @@
     pendingCategory=next;
     if(data){category.value=next;fillBenchmarks();}else load();
   });
-  new IntersectionObserver((entries,observer)=>{if(entries.some(e=>e.isIntersecting)){load();observer.disconnect();}},{rootMargin:'500px'}).observe(root.closest('#results')||root);
+  new IntersectionObserver((entries,observer)=>{if(entries.some(e=>e.isIntersecting)){load();observer.disconnect();}},{rootMargin:'500px'}).observe(root);
 })();

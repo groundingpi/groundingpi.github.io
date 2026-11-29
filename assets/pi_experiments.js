@@ -1,7 +1,9 @@
 /* Original paper plots: interactions change emphasis, never geometry or values. */
 (() => {
   'use strict';
-  document.querySelectorAll('[data-pi-chart]').forEach(chart => {
+  document.addEventListener('paper-chart-ready', event => {
+    const chart = event.target.closest('[data-pi-chart]');
+    if (!chart) return;
     if (chart.dataset.piReady) return;
     chart.dataset.piReady = 'true';
     const svg = chart.querySelector('svg');
