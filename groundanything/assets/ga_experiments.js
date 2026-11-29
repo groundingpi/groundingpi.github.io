@@ -1,6 +1,8 @@
 (() => {
   'use strict';
-  document.querySelectorAll('[data-ga-chart]').forEach(chart => {
+  document.addEventListener('paper-chart-ready', event => {
+    const chart = event.target.closest('[data-ga-chart]');
+    if (!chart) return;
     if (chart.dataset.gaMounted) return;
     chart.dataset.gaMounted = 'true';
     const records = JSON.parse(chart.querySelector('.ga-chart-points').textContent);
