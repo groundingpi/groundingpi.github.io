@@ -6,3 +6,33 @@
 .paper-votes [data-paper-upvotes] { min-width: 2ch; text-align: right; }
 
 .paper-votes .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+:is(.resource-links, .resource-actions) { --resource-highlight: #563288; }
+:is(.resource-links, .resource-actions) a.button {
+  background: #fff;
+  border-color: #d8d2df;
+  color: var(--ink);
+  transition: none;
+}
+:is(.resource-links, .resource-actions) a.button:is(.is-pressed, :focus-visible) {
+  background: var(--resource-highlight);
+  border-color: var(--resource-highlight);
+  color: #fff;
+}
+:is(.resource-links, .resource-actions) a.button:focus-visible {
+  outline: 2px solid var(--resource-highlight);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:not(.resource-touch) :is(.resource-links, .resource-actions) a.button:is(:hover, :active) {
+    background: var(--resource-highlight);
+    border-color: var(--resource-highlight);
+    color: #fff;
+  }
+  html:not(.resource-touch):has(:is(.resource-links, .resource-actions) a.button:hover)
+    :is(.resource-links, .resource-actions) a.button:focus-visible:not(:hover) {
+    background: #fff;
+    border-color: #d8d2df;
+    color: var(--ink);
+  }
+}
